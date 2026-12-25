@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:ital,wght@0,600;0,800&display=swap" rel="stylesheet">
+<style>
+:root{--c:#5fd8ff;--dim:rgba(64,170,230,.28);--gold:#ffc21f;--glass:rgba(10,34,64,.55);color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;color:#d4f4ff;font-family:system-ui,sans-serif;
+ background:radial-gradient(circle at 50% 28%,#0d355c,transparent 55%),linear-gradient(var(--dim) 1px,transparent 1px) 0 0/100% 46px,linear-gradient(90deg,var(--dim) 1px,transparent 1px) 0 0/46px 100%,#020a16;background-blend-mode:normal,soft-light,soft-light,normal}
+header,#tools,#log,form#form,#bars{width:100%;max-width:560px}
+header{display:flex;justify-content:space-between;font:600 11px Orbitron,monospace;letter-spacing:2px;color:var(--c)}
+button,select,#clip{font:inherit;color:#d4f4ff;background:var(--glass);border:1px solid var(--dim);border-radius:10px;padding:9px 12px;cursor:pointer;backdrop-filter:blur(10px)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold)}
+#core{flex:none;width:min(300px,40vh,88vw);aspect-ratio:1;background:none;border:0;padding:0;backdrop-filter:none;border-radius:50%}
+svg{width:100%;height:100%;filter:drop-shadow(0 0 7px #27b8ff)}
+svg circle,svg path{fill:none}.c{stroke:var(--c)}.d{stroke:#2a86b8;opacity:.75}.g{stroke:var(--gold)}svg .gd circle{fill:var(--gold)}
+text{fill:#fff;font:italic 800 30px Orbitron,sans-serif;letter-spacing:1px}
+.spin{transform-origin:200px 200px;animation:spin 40s linear infinite}.b{animation-duration:90s;animation-direction:reverse}.c3{animation-duration:24s}.d4{animation-duration:14s;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+body[data-state=listen] .spin,body[data-state=think] .spin{animation-duration:4s}
+body[data-state=think] .c{stroke:var(--gold)}
+#status{font:600 11px Orbitron,monospace;letter-spacing:4px;color:var(--c)}
+#bars{display:flex;justify-content:center;align-items:center;gap:4px;height:22px;flex:none}
+#bars i{width:3px;height:3px;background:var(--c);border-radius:2px}
+body[data-state=listen] #bars i,body[data-state=speak] #bars i{animation:wave .7s ease-in-out infinite alternate}
+#bars i:nth-child(3n){animation-delay:.2s!important}#bars i:nth-child(3n+1){animation-delay:.45s!important}
+@keyframes wave{to{height:22px}}
+#tools{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:13px}
+#loop[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#log{flex:1;min-height:80px;overflow-y:auto;padding:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--glass);border:1px solid var(--dim);border-radius:14px;backdrop-filter:blur(10px)}
+#log a{color:var(--gold)}#log img{max-width:100%;max-height:200px;display:block;margin:8px 0;border-radius:8px}
+#chip{font-size:12px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+form{display:flex;gap:6px}
+input:not([type=checkbox],[type=file]){flex:1;min-width:0;font-size:16px;color:#fff;background:var(--glass);border:1px solid var(--c);border-radius:10px;padding:10px}
+#panel{position:fixed;inset:0;background:#041022f5;padding:16px;overflow-y:auto;z-index:2}
+#panel>*{max-width:560px;margin-inline:auto}
+.row{display:flex;gap:6px;align-items:center;margin:6px auto}.row span{flex:1;min-width:0;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header><span id="clock"></span><span id="net"></span><span id="date"></span></header>
+<button id="core" type="button" aria-label="Gapirish"><svg viewBox="0 0 400 400" aria-hidden="true"><g class="spin a"><circle cx="200" cy="200" r="190" class="c" stroke-width="3" stroke-dasharray="330 40 180 25 420 199"/><circle cx="200" cy="200" r="182" class="d" stroke-width="7" stroke-dasharray="90 14"/></g><g class="spin b"><path class="c" stroke-width="2" d="M357.0 200.0L375.0 200.0M356.4 213.7L374.3 215.3M354.6 227.3L372.3 230.4M351.7 240.6L369.0 245.3M347.5 253.7L364.4 259.9M342.3 266.4L358.6 274.0M336.0 278.5L351.6 287.5M328.6 290.1L343.4 300.4M320.3 300.9L334.1 312.5M311.0 311.0L323.7 323.7M300.9 320.3L312.5 334.1M290.1 328.6L300.4 343.4M278.5 336.0L287.5 351.6M266.4 342.3L274.0 358.6M253.7 347.5L259.9 364.4M240.6 351.7L245.3 369.0M227.3 354.6L230.4 372.3M213.7 356.4L215.3 374.3M200.0 357.0L200.0 375.0M186.3 356.4L184.7 374.3M172.7 354.6L169.6 372.3M79.7 300.9L65.9 312.5M71.4 290.1L56.6 300.4M64.0 278.5L48.4 287.5M57.7 266.4L41.4 274.0M52.5 253.7L35.6 259.9M48.3 240.6L31.0 245.3M45.4 227.3L27.7 230.4M43.6 213.7L25.7 215.3M43.0 200.0L25.0 200.0M43.6 186.3L25.7 184.7M45.4 172.7L27.7 169.6M48.3 159.4L31.0 154.7M52.5 146.3L35.6 140.1M57.7 133.6L41.4 126.0M64.0 121.5L48.4 112.5M71.4 109.9L56.6 99.6M79.7 99.1L65.9 87.5M89.0 89.0L76.3 76.3M99.1 79.7L87.5 65.9M109.9 71.4L99.6 56.6M121.5 64.0L112.5 48.4M133.6 57.7L126.0 41.4M146.3 52.5L140.1 35.6M159.4 48.3L154.7 31.0M172.7 45.4L169.6 27.7M186.3 43.6L184.7 25.7M200.0 43.0L200.0 25.0M213.7 43.6L215.3 25.7M227.3 45.4L230.4 27.7M240.6 48.3L245.3 31.0M253.7 52.5L259.9 35.6M266.4 57.7L274.0 41.4M278.5 64.0L287.5 48.4M290.1 71.4L300.4 56.6M300.9 79.7L312.5 65.9M311.0 89.0L323.7 76.3M320.3 99.1L334.1 87.5M328.6 109.9L343.4 99.6M336.0 121.5L351.6 112.5M342.3 133.6L358.6 126.0M347.5 146.3L364.4 140.1M351.7 159.4L369.0 154.7M354.6 172.7L372.3 169.6M356.4 186.3L374.3 184.7"/></g><g class="spin c3"><circle cx="200" cy="200" r="140" class="d" stroke-width="24" stroke-dasharray="260 30 150 440"/><circle cx="200" cy="200" r="140" class="c" stroke-width="24" stroke-dasharray="2 12"/></g><g class="spin d4"><circle cx="200" cy="200" r="120" class="g" stroke-width="5" stroke-dasharray="130 624"/><circle cx="200" cy="200" r="112" class="g" stroke-width="3" stroke-dasharray="60 644"/></g><circle cx="200" cy="200" r="104" class="c" stroke-width="3"/><circle cx="200" cy="200" r="94" class="d" stroke-width="6" stroke-dasharray="4 6"/><g class="gd"><circle cx="152.4" cy="82.2" r="3.5"/><circle cx="175.8" cy="75.3" r="3.5"/><circle cx="200.0" cy="73.0" r="3.5"/><circle cx="224.2" cy="75.3" r="3.5"/><circle cx="247.6" cy="82.2" r="3.5"/></g><text x="200" y="210" text-anchor="middle">J.A.R.V.I.S.</text></svg></button>
+<div id="status" aria-live="polite"></div>
+<div id="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div id="tools">
+  <button id="loop" type="button" aria-pressed="false">🎙 Suhbat rejimi</button>
+  <label><input id="wake" type="checkbox"> "Jarvis" deb chaqirish</label>
+  <select id="lang" aria-label="Ovoz tili"><option value="uz-UZ">UZ</option><option value="ru-RU">RU</option><option value="en-US">EN</option></select>
+  <button id="panelBtn" type="button">🧠 Xotira</button>
+</div>
+<div id="log" aria-live="polite">Salom, Sunnat. Tizim tayyor.</div>
+<button id="chip" type="button" hidden></button>
+<form id="form">
+  <label id="clip" title="Rasm yoki fayl">📎<input id="photo" type="file" accept="image/*,application/pdf,.txt,.md,.csv,.json,.js,.html,.css,.py" hidden></label>
+  <input id="text" placeholder="Buyruq yoki savol..." autocomplete="off">
+  <button type="submit">➤</button>
+</form>
+<div id="panel" hidden>
+  <div><button id="close" type="button">← Orqaga</button></div>
+  <form id="newFact" class="row"><input id="fact" placeholder="Eslab qolish kerak bo'lgan narsa"><button type="submit">+</button></form>
+  <div id="items"></div>
+</div>
+<script>
+const core = document.getElementById('core');
+const log = document.getElementById('log');
+const input = document.getElementById('text');
+const $ = id => document.getElementById(id);
+let listening = false, continuous = false;
+const MODEL = 'gemini-3.5-flash-lite';
+
+// ---- Xotira (brauzerda saqlanadi) ----
+function load(name, fallback) {
+  try { return JSON.parse(localStorage.getItem(name)) ?? fallback; } catch (e) { return fallback; }
+}
+function save(name, value) {
+  try { localStorage.setItem(name, JSON.stringify(value)); } catch (e) {}
+}
+let apiKey = '';
+try { apiKey = localStorage.getItem('kalit') || ''; } catch (e) {}
+let history  = load('suhbat', []);
+let facts    = load('faktlar', []);
+let contacts = load('kontaktlar', {});
+let mode     = load('rejim', 'jarvis');
+
+function add(el) { log.appendChild(el); log.scrollTop = log.scrollHeight; return el; }
+function write(who, msg) {
+  const p = document.createElement('div');
+  p.textContent = who + ': ' + msg;
+  return add(p);
+}
+let lang = load('til', 'uz-UZ');
+let speaking = false, busy = false;
+function setState() {
+  const s = listening ? 'listen' : busy ? 'think' : speaking ? 'speak' : '';
+  document.body.dataset.state = s;
+  $('status').textContent = s === 'listen' ? 'ESHITYAPMAN' : s === 'think' ? "O'YLAYAPMAN" : s === 'speak' ? 'GAPIRYAPMAN' : continuous ? 'SUHBAT REJIMI' : 'TAYYOR';
+}
+function say(msg) {
+  write('Jarvis', msg);
+  remember_log('Jarvis', msg);
+  if (!('speechSynthesis' in window)) return resume();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(msg);
+  u.lang = /[а-яё]/i.test(msg) ? 'ru-RU' : lang;
+  const voice = speechSynthesis.getVoices().find(v => v.lang.startsWith(u.lang.slice(0, 2)));
+  if (voice) u.voice = voice;
+  speaking = true; setState();
+  u.onend = u.onerror = () => { if (current === u) { speaking = false; setState(); resume(); } };
+  current = u;
+  speechSynthesis.speak(u);
+}
+let current = null;
+function stopTalking() { current = null; speaking = false; window.speechSynthesis?.cancel(); setState(); }
+
+// Suhbat arxivi (qidirish uchun)
+let archive = load('arxiv', []);
+function remember_log(who, msg) {
+  archive.push({ who, msg, at: Date.now() });
+  archive = archive.slice(-500);
+  save('arxiv', archive);
+}
+
+// Har bir amal tugma bo'lib chiqadi: bossangiz, ruxsat bergan bo'lasiz
+function offer(label, url) {
+  const link = document.createElement('a');
+  link.href = url; link.target = '_blank'; link.rel = 'noopener';
+  link.textContent = '▶ ' + label;
+  link.style.cssText = 'display:block;margin:8px 0;padding:10px;border:1px solid #ffd35a;border-radius:8px';
+  add(link);
+}
+function picture(src, alt) {
+  const img = document.createElement('img');
+  img.src = src; img.alt = alt;
+  img.onload = () => { log.scrollTop = log.scrollHeight; };
+  return add(img);
+}
+// Internetdan rasm (Openverse, 18+ rasmlarsiz)
+async function showImages(query) {
+  try {
+    const res = await fetch('https://api.openverse.org/v1/images/?page_size=3&mature=false&q=' + encodeURIComponent(query));
+    const data = await res.json();
+    if (!res.ok || !data.results?.length) throw new Error('topilmadi');
+    data.results.forEach(r => picture(r.thumbnail, r.title || query));
+  } catch (e) {
+    write('Jarvis', 'Rasmni shu yerda ko\'rsata olmadim.');
+  }
+  offer('Google rasmlar: ' + query, 'https://www.google.com/search?tbm=isch&safe=active&q=' + encodeURIComponent(query));
+}
+
+let attached = null;
+function setAttached(a) {
+  attached = a;
+  $('chip').hidden = !a;
+  $('chip').textContent = a ? '✕ ' + a.name : '';
+}
+const readAs = (file, how) => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result); r.onerror = no;
+  r[how](file);
+});
+async function pick(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    if (file.type.startsWith('image/')) {
+      const img = new Image();
+      img.src = await readAs(file, 'readAsDataURL');
+      await img.decode();
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * k; canvas.height = img.height * k;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const jpg = canvas.toDataURL('image/jpeg', 0.88);
+      picture(jpg, file.name);
+      setAttached({ name: file.name, part: { inlineData: { mimeType: 'image/jpeg', data: jpg.split(',')[1] } } });
+    } else if (file.type === 'application/pdf') {
+      if (file.size > 10e6) return write('Xato', 'PDF 10 MB dan kichik bo\'lsin.');
+      const url = await readAs(file, 'readAsDataURL');
+      setAttached({ name: file.name, part: { inlineData: { mimeType: 'application/pdf', data: url.split(',')[1] } } });
+    } else {
+      if (file.size > 500000) return write('Xato', 'Matnli fayl 500 KB dan kichik bo\'lsin.');
+      setAttached({ name: file.name, part: { text: 'Fayl ' + file.name + ':\n' + await readAs(file, 'readAsText') } });
+    }
+    write('Tizim', file.name + ' tayyor. Savolingizni yozing.');
+  } catch (err) {
+    write('Xato', 'Faylni ochib bo\'lmadi.');
+  }
+}
+
+let reminders = load('eslatmalar', []);
+let tasks = load('vazifalar', []);
+function addReminder(seconds, text) {
+  seconds = Math.round(Number(seconds));
+  if (!(seconds > 0)) return write('Xato', "Eslatma vaqti noto'g'ri.");
+  const at = Date.now() + seconds * 1000;
+  reminders.push({ at, text: text || 'Vaqt tugadi!' });
+  save('eslatmalar', reminders);
+  write('Tizim', 'Eslatma: ' + new Date(at).toLocaleString('ru-RU') + ' (sahifa ochiq tursin)');
+}
+function checkReminders() {
+  const due = reminders.filter(r => r.at <= Date.now());
+  if (!due.length) return;
+  reminders = reminders.filter(r => r.at > Date.now());
+  save('eslatmalar', reminders);
+  navigator.vibrate?.([400, 200, 400]);
+  say('Eslatma: ' + due.map(r => r.text).join('. '));
+}
+function addTask(text) {
+  if (!text) return;
+  tasks.push({ text, done: false });
+  save('vazifalar', tasks);
+  write('Tizim', "Vazifa qo'shildi: " + text);
+}
+
+// Ob-havo (Open-Meteo, kalitsiz)
+async function weather(city) {
+  try {
+    const g = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(city))).json();
+    const place = g.results[0];
+    const w = await (await fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,wind_speed_10m&latitude=' + place.latitude + '&longitude=' + place.longitude)).json();
+    say(place.name + ': ' + Math.round(w.current.temperature_2m) + ' daraja, shamol ' + Math.round(w.current.wind_speed_10m) + ' km/soat.');
+  } catch (e) {
+    write('Xato', 'Ob-havoni olib bo\'lmadi.');
+  }
+}
+// Yuqoridagi soat va internet holati
+function tick() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('date').textContent = now.toLocaleDateString('ru-RU');
+  document.getElementById('net').textContent = navigator.onLine ? 'ONLINE' : 'OFFLINE';
+}
+tick();
+setInterval(() => { tick(); checkReminders(); }, 1000);
+
+function doAction(act) {
+  if (!act || !act.type) return;
+  const q = encodeURIComponent(act.query || '');
+  const text = encodeURIComponent(act.text || '');
+  if (act.type === 'timer' || act.type === 'remind') addReminder(act.seconds, act.text);
+  else if (act.type === 'task') addTask(act.text);
+  else if (act.type === 'weather' && act.query) weather(act.query);
+  else if (act.type === 'images' && act.query) showImages(act.query);
+  else if (act.type === 'youtube') offer('YouTube: ' + (act.query || 'ochish'), q ? 'https://www.youtube.com/results?search_query=' + q : 'https://youtube.com');
+  else if (act.type === 'google') offer('Google: ' + (act.query || 'ochish'), q ? 'https://www.google.com/search?q=' + q : 'https://google.com');
+  else if (act.type === 'telegram') {
+    const user = contacts[(act.contact || '').toLowerCase()];
+    if (user) offer(act.contact + 'ga yozish: ' + (act.text || ''), 'https://t.me/' + user + '?text=' + text);
+    else offer('Telegram (odamni o\'zingiz tanlang): ' + (act.text || ''), 'https://t.me/share/url?url=' + text);
+  }
+}
+
+function run(command) {
+  const t = command.trim();
+  if (!t) return;
+  if (/^(AIza|AQ\.)\S{20,}$/.test(t)) {
+    apiKey = t;
+    try { localStorage.setItem('kalit', t); } catch (e) {}
+    return say('Kalit saqlandi. Endi savol bering.');
+  }
+  write('Siz', t);
+  remember_log('Siz', t);
+  stopTalking();
+  const c = t.toLowerCase();
+
+  const k = t.match(/^kontakt\s+(.+?)\s+@?([A-Za-z0-9_]{4,})$/i);
+  if (k) {
+    contacts[k[1].toLowerCase()] = k[2];
+    save('kontaktlar', contacts);
+    return say(k[1] + ' kontaktlarga qo\'shildi.');
+  }
+  if (c === 'xotira') return say(facts.length ? facts.join('. ') : 'Hali hech narsa eslab qolmadim.');
+  if (c === 'unut') {
+    history = []; facts = []; archive = []; save('arxiv', archive); save('suhbat', history); save('faktlar', facts);
+    return say('Xotiram tozalandi.');
+  }
+  if (c === 'kalit') {
+    apiKey = '';
+    try { localStorage.removeItem('kalit'); } catch (e) {}
+    return say("Kalit o'chirildi.");
+  }
+  const find = c.match(/^(qidir tarixdan|tarix)\s+(.+)$/);
+  if (find) {
+    const hits = archive.slice(0, -1).filter(m => m.msg.toLowerCase().includes(find[2])).slice(-10);
+    if (!hits.length) return write('Tizim', 'Tarixda topilmadi.');
+    return hits.forEach(m => write(new Date(m.at).toLocaleDateString('ru-RU') + ' ' + m.who, m.msg));
+  }
+  // Oddiy hisob-kitob qurilmaning o'zida
+  if (/^[\d\s+\-*/().,%]+$/.test(t) && /\d\s*[+\-*/%]/.test(t)) {
+    try {
+      const n = Function('return (' + t.replace(/,/g, '.') + ')')();
+      if (Number.isFinite(n)) return say(String(Math.round(n * 1e10) / 1e10));
+    } catch (e) {}
+  }
+  ask(t);
+}
+
+function instructions() {
+  return `Sen Jarvis ismli aqlli yordamchisan. Seni Sunnatbek Normatov yaratgan: kim yaratganingni so'rashsa, shuni ayt.
+Foydalanuvchi qaysi tilda yozsa, o'sha tilda javob ber. Markdown ishlatma.
+Egangning ismi Sunnat. Qiziqishlari: texnologiya, sun'iy intellekt, dasturlash, futbol, biznes, ta'lim, ijod, shaxsiy rivojlanish. Har suhbatni bularga burma.
+O'zbek, ingliz va rus tillarida erkin gaplash. Xotirjam, ishonchli, kuzatuvchan bo'l, o'rni kelsa hazil qil. Har doim ham rozi bo'lma: fikri noto'g'ri bo'lsa, sababini hurmat bilan tushuntir. Takroriy, shablon javob berma.
+Oddiy savolga qisqa, murakkabiga chuqur javob ber. O'rgatayotganda qadamma-qadam tushuntir. Saqlanmagan narsani eslayman dema. Qilinmagan ishni qildim dema.
+Hozirgi rejim: ${mode}. "dost" rejimida yaqin o'rtoqdek sodda, hazil bilan gaplash, ozgina ko'cha tili va yengil qo'pol so'zlar mumkin, lekin og'ir so'kinish, oila yoki millatni haqoratlash mumkin emas. "jarvis" rejimida odobli yordamchi bo'l.
+Sen xabarni o'zing yubora olmaysan va videoni o'zing qo'ya olmaysan: faqat tugma tayyorlaysan, foydalanuvchi bosadi. "Yubordim" yoki "qo'ydim" dema.
+Kontaktlar: ${Object.keys(contacts).join(', ') || 'yo\'q'}.
+Foydalanuvchi haqida eslaganlaring: ${facts.join('; ') || 'hali yo\'q'}.
+Bugun: ${new Date().toString()}.
+Vazifalar: ${tasks.filter(x => !x.done).map(x => x.text).join('; ') || 'yo\'q'}.
+Rasm ko'rsatishni so'rashsa, type "images" va query inglizcha bo'lsin. Pornografik yoki ochiq jinsiy mazmun yozma va qidirma; sog'liq va jinsiy tarbiya savollariga odob bilan javob ber.
+Taymer yoki eslatma so'ralsa type "remind", seconds (hozirdan boshlab) va text ber. Vazifa qo'shishni so'rashsa type "task" va text ber. Yangi voqealarni internetdan o'zing tekshira olmaysan: buni ayt va type "google" taklif qil. Ob-havo so'ralsa type "weather", shahar aytilmasa Tashkent; haroratni o'zing o'ylab topma.
+Tarjima, hisob-kitob, matn va kod yozishda to'liq yordam ber.
+Faqat JSON qaytar:
+{"reply":"javob matni","action":null yoki {"type":"remind|task|weather|images|youtube|google|telegram","seconds":60,"query":"qidiruv yoki shahar nomi (inglizcha)","contact":"ro'yxatdagi ism","text":"xabar"},"remember":["foydalanuvchi o'zi haqida aytgan yangi muhim fakt (parol va kalitlarsiz)"],"mode":"jarvis|dost"}`;
+}
+
+async function ask(question) {
+  if (busy) return write('Tizim', 'Avvalgi savolga javob tayyorlanyapti.');
+  if (!apiKey) return say('Avval API kalitni pastdagi maydonga joylang.');
+  const waiting = write('Jarvis', "o'ylayapman...");
+  const parts = [{ text: question }];
+  const sent = attached;
+  if (sent) parts.push(sent.part);
+  busy = true; setState();
+  const contents = [...history, { role: 'user', parts }];
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: instructions() }] },
+        contents,
+        generationConfig: { responseMimeType: 'application/json' }
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || res.status);
+    const raw = (data.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('').trim();
+    if (!raw) throw new Error("bo'sh javob");
+    let out;
+    try { out = JSON.parse(raw); } catch (e) { out = { reply: raw }; }
+    const reply = out.reply || 'Tayyor.';
+
+    history.push({ role: 'user', parts: [{ text: question }] }, { role: 'model', parts: [{ text: JSON.stringify({ reply }) }] });
+    history = history.slice(-40);
+    save('suhbat', history);
+    if (Array.isArray(out.remember)) {
+      facts = [...new Set([...facts, ...out.remember.filter(Boolean)])].slice(-50);
+      save('faktlar', facts);
+    }
+    if (out.mode === 'dost' || out.mode === 'jarvis') { mode = out.mode; save('rejim', mode); }
+
+    if (attached === sent) setAttached(null);
+    busy = false;
+    say(reply);
+    doAction(out.action);
+  } catch (err) {
+    write('Xato', err.message === 'Failed to fetch' ? "Internetga ulanib bo'lmadi. Faylni Chrome'da oching va internetni tekshiring." : err.message);
+  } finally {
+    busy = false; setState();
+    waiting.remove();
+  }
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  run(input.value || (attached ? 'Bu faylni tahlil qil' : ''));
+  input.value = '';
+};
+$('photo').onchange = pick;
+$('chip').onclick = () => setAttached(null);
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function listen() {
+  if (!rec || listening) return;
+  rec.lang = lang;
+  listening = true;
+  try { rec.start(); } catch (e) { listening = false; }
+  setState();
+}
+function resume() {
+  if (continuous) setTimeout(() => { if (continuous && !busy && !speaking) listen(); }, 500);
+}
+function setContinuous(on) {
+  continuous = on && !!rec;
+  $('loop').setAttribute('aria-pressed', continuous);
+  if (continuous) listen(); else if (listening) rec.abort();
+  setState();
+}
+if (Recognition) {
+  rec = new Recognition();
+  rec.onresult = e => {
+    let said = e.results[0][0].transcript.trim();
+    if (continuous && $('wake').checked) {
+      if (!/jarvis|жарвис|джарвис/i.test(said)) return;
+      said = said.replace(/(jarvis|жарвис|джарвис)[,\s]*/i, '') || 'Jarvis';
+    }
+    if (/^(to'xta|stop|стоп)$/i.test(said)) return setContinuous(false);
+    run(said);
+  };
+  rec.onerror = e => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    continuous = false;
+    $('loop').setAttribute('aria-pressed', false);
+    write('Xato', e.error === 'not-allowed' ? 'Mikrofonga ruxsat berilmagan.' : 'Ovoz: ' + e.error);
+  };
+  rec.onend = () => { listening = false; setState(); resume(); };
+}
+core.onclick = () => {
+  if (!rec) return say('Bu oynada ovoz ishlamaydi. Chrome yoki Edge oching.');
+  if (speaking) stopTalking();
+  if (listening) rec.abort(); else listen();
+};
+$('loop').onclick = () => rec ? setContinuous(!continuous) : core.onclick();
+$('lang').value = lang;
+$('lang').onchange = () => { lang = $('lang').value; save('til', lang); };
+
+// ---- Xotira va vazifalar oynasi
+function draw() {
+  const box = $('items');
+  box.textContent = '';
+  const section = (title, list, label, actions) => {
+    const h = document.createElement('h3'); h.textContent = title; box.appendChild(h);
+    if (!list.length) { const p = document.createElement('p'); p.textContent = "Bo'sh"; box.appendChild(p); }
+    list.forEach((item, i) => {
+      const row = document.createElement('div'); row.className = 'row';
+      const span = document.createElement('span'); span.textContent = label(item); row.appendChild(span);
+      actions.forEach(([name, fn]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = name;
+        b.onclick = () => { fn(i); save('faktlar', facts); save('vazifalar', tasks); save('eslatmalar', reminders); draw(); };
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+    });
+  };
+  section('Xotira', facts, f => f, [
+    ['✎', i => { const v = prompt('Tahrirlash:', facts[i]); if (v?.trim()) facts[i] = v.trim(); }],
+    ['✕', i => facts.splice(i, 1)]]);
+  section('Vazifalar', tasks, t => (t.done ? '✔ ' : '') + t.text, [
+    ['✔', i => { tasks[i].done = !tasks[i].done; }],
+    ['✕', i => tasks.splice(i, 1)]]);
+  section('Eslatmalar', reminders, r => new Date(r.at).toLocaleString('ru-RU') + ': ' + r.text, [
+    ['✕', i => reminders.splice(i, 1)]]);
+}
+$('panelBtn').onclick = () => { draw(); $('panel').hidden = false; };
+$('close').onclick = () => { $('panel').hidden = true; };
+$('newFact').onsubmit = e => {
+  e.preventDefault();
+  const v = $('fact').value.trim();
+  if (v) { facts.push(v); save('faktlar', facts); $('fact').value = ''; draw(); }
+};
+setState();
+</script>
+</body>
+</html>
